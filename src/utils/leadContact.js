@@ -1,5 +1,5 @@
 import prisma from "@/utils/connect";
-import { upsertContactByEmail, mergeContacts } from "@/utils/hubspot";
+import { fetchContactById, mergeContacts, updateContactProperties, upsertContactByEmail } from "@/utils/hubspot";
 
 // Handle the email a visitor submitted on their /l/[token] page in HubSpot, keeping
 // the submission tied to the RIGHT contact.
@@ -17,17 +17,39 @@ export async function ensureLeadContact(lead, email) {
   if (lead.lastName) properties.lastname = lead.lastName;
   if (lead.company) properties.company = lead.company;
 
-  // Known contact (personalized landing page): keep the submission on THIS contact.
-  // Upserting by the submitted email may resolve to a different contact — a brand-new
-  // one when the email differs, or one HubSpot's Collected Forms just created. Merge
-  // that into the current contact so the current one stays primary and simply gains
-  // the submitted email as a secondary email: no duplicate, no lost original email.
+  // Known contact (personalized landing page): the email always lands on THIS contact.
+  //  - contact has no email yet -> write it straight into its Email field;
+  //  - the email already sits on another contact (e.g. one HubSpot's Collected Forms
+  //    just created), or this contact already has a different email -> merge that
+  //    contact in, so this one stays the record and gains the address (as Email if
+  //    it had none, else as an additional email). Never a duplicate.
+  // HubSpot gives a merged contact a NEW id, so we always resolve the current id
+  // first and store it back on the lead page (else the next submit can't merge).
   if (lead.hubspotId) {
-    const { id, skipped } = await upsertContactByEmail(email, properties);
-    if (!skipped && id && String(id) !== String(lead.hubspotId)) {
-      await mergeContacts(lead.hubspotId, id);
+    const cur = await fetchContactById(lead.hubspotId);
+    let primaryId = cur?.hubspotId || String(lead.hubspotId);
+    const want = String(email).trim().toLowerCase();
+    if (cur && cur.email.toLowerCase() !== want) {
+      let written = false;
+      if (!cur.email) {
+        written = await updateContactProperties(primaryId, { email })
+          .then(() => true)
+          .catch(() => false); // 409: that email already belongs to another contact
+      }
+      if (!written) {
+        // No name/company here: a colleague's address must not get relabeled as this person.
+        const { id, skipped } = await upsertContactByEmail(email, {});
+        if (!skipped && id && String(id) !== primaryId) {
+          const merged = await mergeContacts(primaryId, id);
+          primaryId = String(merged?.id || primaryId);
+          if (!cur.email) await updateContactProperties(primaryId, { email }).catch(() => {});
+        }
+      }
     }
-    return { id: lead.hubspotId };
+    if (primaryId !== String(lead.hubspotId)) {
+      await prisma.leadPage.update({ where: { token: lead.token }, data: { hubspotId: primaryId } });
+    }
+    return { id: primaryId };
   }
 
   // Unknown contact (e.g. the main-site "try it"): create the contact by email and

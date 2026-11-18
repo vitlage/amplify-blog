@@ -95,14 +95,14 @@ export async function POST(req, { params }) {
     }));
 
     // Attach the submitted email to the lead's HubSpot contact (merging into the
-    // known contact for a personalized page). Capped at ~3s and fully swallowed on
+    // known contact for a personalized page). Capped at ~6s and fully swallowed on
     // error so HubSpot can never break or noticeably delay the email send.
     try {
       await Promise.race([
         ensureLeadContact(lead, email).catch((err) =>
           console.error("lead contact upsert error", err)
         ),
-        new Promise((resolve) => setTimeout(resolve, 3000)),
+        new Promise((resolve) => setTimeout(resolve, 6000)),
       ]);
     } catch (err) {
       console.error("lead contact upsert setup error", err);
