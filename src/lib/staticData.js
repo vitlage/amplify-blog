@@ -3,7 +3,12 @@
 
 // Mock/static data for build time
 // Replace this with your actual static data source
+// Posts published by the mops bot (resources, skill packs, lead magnets) live in botPosts.json.
+// The bot only ever edits that JSON file; hand-written posts stay below. Newest first.
+import botPosts from './botPosts.json';
+
 export const STATIC_POSTS = [
+  ...botPosts,
   {
     _id: '8',
     title: 'AMP email for DTC agencies: when it pays off, and when it does not',

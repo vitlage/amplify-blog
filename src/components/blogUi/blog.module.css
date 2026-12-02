@@ -425,6 +425,19 @@
 .prose table { width: 100%; border-collapse: collapse; margin: 0 0 24px; font-size: 16px; }
 .prose th,
 .prose td { border-bottom: 1px solid var(--line); padding: 10px 8px; text-align: left; }
+.prose pre {
+  margin: 0 0 24px;
+  padding: 16px 18px;
+  background: #0d1220;
+  color: #e6e9f2;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.prose code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
 .prose blockquote {
   margin: 24px 0;
   padding: 16px 20px;
